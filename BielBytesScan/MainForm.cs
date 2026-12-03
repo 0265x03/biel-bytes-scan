@@ -1,9 +1,13 @@
+using System.Runtime.InteropServices;
 using BielBytesScan.Core;
 
 namespace BielBytesScan;
 
 public sealed class MainForm : Form
 {
+    [DllImport("dwmapi.dll", PreserveSig = true)]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+
     private readonly ScanVisual visual = new();
     private readonly System.Windows.Forms.Timer progressTimer = new() { Interval = 250 };
     private CancellationTokenSource? cancellation;
@@ -41,11 +45,24 @@ public sealed class MainForm : Form
         FormClosing += (_, _) => cancellation?.Cancel();
         Shown += async (_, _) =>
         {
+            ApplyDarkTitleBar();
             if (scanStarted) return;
             scanStarted = true;
             await RunFullScanAsync();
         };
         progressTimer.Tick += (_, _) => AdvanceVisualFromCurrentWork();
+    }
+
+
+    private void ApplyDarkTitleBar()
+    {
+        try
+        {
+            int dark = 1;
+            if (DwmSetWindowAttribute(Handle, 20, ref dark, sizeof(int)) != 0)
+                DwmSetWindowAttribute(Handle, 19, ref dark, sizeof(int));
+        }
+        catch { }
     }
 
     private async Task RunFullScanAsync()
