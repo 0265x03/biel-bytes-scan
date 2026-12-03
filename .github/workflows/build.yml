@@ -10,27 +10,62 @@ permissions:
 
 jobs:
   build:
+    name: Compile Windows 10/11 x64
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-dotnet@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
-
-      - name: Extrair projeto do zip (se ainda estiver zipado)
+      - name: Locate or extract project
         shell: pwsh
         run: |
-          if (-not (Test-Path BielBytesScan/BielBytesScan.csproj)) {
-            Expand-Archive -Path BielBytesScan-projeto.zip -DestinationPath src -Force
-            Copy-Item src/BielBytesScan -Destination . -Recurse -Force
+          $project = Get-ChildItem -Path . -Recurse -File -Filter 'BielBytesScan.csproj' |
+            Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' } |
+            Select-Object -First 1
+          if (-not $project) {
+            $archive = Join-Path $PWD 'BielBytesScan-projeto.zip'
+            if (-not (Test-Path $archive)) { throw 'Project archive not found.' }
+            $extractPath = Join-Path $PWD '_project_extract'
+            Expand-Archive -LiteralPath $archive -DestinationPath $extractPath -Force
+            $project = Get-ChildItem -Path $extractPath -Recurse -File -Filter 'BielBytesScan.csproj' | Select-Object -First 1
           }
-
-      - name: Publish
-        run: dotnet publish BielBytesScan/BielBytesScan.csproj -c Release -r win-x64 -o publish
-
-      - uses: actions/upload-artifact@v4
+          if (-not $project) { throw 'BielBytesScan.csproj not found inside project archive.' }
+          $projectDir = $project.Directory.FullName
+          "PROJECT_FILE=$($project.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "PROJECT_DIR=$projectDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          Write-Host "Project: $($project.FullName)"
+      - name: Upload extracted source for review
+        uses: actions/upload-artifact@v4
         with:
-          name: BielBytesScan-win-x64
-          path: publish/BielBytesScan.exe
+          name: BielBytesScan-source-review
+          path: ${{ env.PROJECT_DIR }}
           if-no-files-found: error
+          retention-days: 7
+      - name: Restore dependencies
+        shell: pwsh
+        run: dotnet restore "$env:PROJECT_FILE" -r win-x64
+      - name: Publish standalone executable
+        shell: pwsh
+        run: |
+          $output = Join-Path $PWD 'artifacts'
+          New-Item -ItemType Directory -Path $output -Force | Out-Null
+          dotnet publish "$env:PROJECT_FILE" --configuration Release --runtime win-x64 --self-contained true --output $output -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:PublishTrimmed=false -p:DebugType=None -p:DebugSymbols=false
+          if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with exit code $LASTEXITCODE" }
+          $exe = Join-Path $output 'BielBytesScan.exe'
+          if (-not (Test-Path $exe)) { Get-ChildItem $output | Format-Table Name,Length; throw 'BielBytesScan.exe was not generated.' }
+          $hash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash
+          "SHA256  $hash  BielBytesScan.exe" | Out-File -FilePath (Join-Path $output 'SHA256.txt') -Encoding ascii
+          Get-Item $exe | Format-List Name,Length,LastWriteTime
+      - name: Upload Windows executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: BielBytesScan-Windows-x64
+          path: |
+            artifacts/BielBytesScan.exe
+            artifacts/SHA256.txt
+          if-no-files-found: error
+          retention-days: 30
