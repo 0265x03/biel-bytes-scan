@@ -26,3 +26,19 @@ GitHub Actions compila para Windows x64 com .NET 8 e publica o artefato `BielByt
 
 ## Interface
 A imagem fornecida é uma referência visual, não um projeto/código Dear ImGui. A aparência foi recriada no controle gráfico do Windows Forms, sem adicionar dependência ImGui inexistente no repositório.
+
+
+## Configuração obrigatória da chave da API no Windows
+
+O executável não contém uma chave secreta embutida. Para autenticar o envio, crie um arquivo chamado `scan.config` na mesma pasta de `BielBytesScan.exe`, com uma única linha:
+
+```ini
+SCAN_API_KEY=SUA_MESMA_CHAVE_CONFIGURADA_NA_DIScloud
+```
+
+Não publique esse arquivo no GitHub nem o envie para outras pessoas. Alternativamente, configure a variável de ambiente de usuário `SCAN_API_KEY`.
+
+Se o envio falhar, o motivo técnico fica salvo localmente em:
+`%LOCALAPPDATA%\\BielBytesScan\\last-api-error.txt`
+
+Erros HTTP 401/403 indicam chave ausente/incorreta ou incompatível com a API. Erros 5xx/rede são repetidos automaticamente até três tentativas.
