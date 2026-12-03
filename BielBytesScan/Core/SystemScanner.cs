@@ -1,51 +1,41 @@
+using System.Security.Cryptography;
+using System.Text;
+
 namespace BielBytesScan.Core;
 
-public sealed record ScanProgress(long Files, int Drives, string Stage);
-
-/// <summary>Modo rápido de teste: executável atual + até quatro processos acessíveis.</summary>
+/// <summary>
+/// Teste mínimo da integração: cria um único registro sintético e envia à API.
+/// Não percorre discos, pastas ou processos.
+/// </summary>
 public static class SystemScanner
 {
-    public static async Task<List<ScanResult>> RunAsync(
+    public static Task<List<ScanResult>> RunAsync(
         Action<ScanProgress> onProgress,
         CancellationToken cancellationToken)
     {
-        var report = new List<ScanResult>();
-        var seenHashes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        long completed = 0;
-
         cancellationToken.ThrowIfCancellationRequested();
         onProgress(new ScanProgress(0, 0, "MEMORY"));
 
-        // Inclui o próprio scanner para garantir um item verificável no teste,
-        // mesmo quando o Windows bloqueia a leitura de outros processos.
-        string? ownPath = Environment.ProcessPath;
-        if (!string.IsNullOrWhiteSpace(ownPath) && File.Exists(ownPath))
+        // Identificador diferente em cada execução para localizar o teste no painel.
+        string runId = DateTimeOffset.UtcNow.ToString("yyyyMMdd-HHmmss");
+        byte[] marker = Encoding.UTF8.GetBytes("BIEL_BYTES_API_TEST|" + runId);
+        string sha256 = Convert.ToHexString(SHA256.HashData(marker)).ToLowerInvariant();
+
+        var report = new List<ScanResult>
         {
-            var own = await Task.Run(() => FileAnalyzer.Analyze(ownPath, "SCANNER"), cancellationToken);
-            AddUnique(own);
-            completed++;
-            onProgress(new ScanProgress(completed, 0, "FILES"));
-        }
+            new()
+            {
+                Name = "BIEL_BYTES_API_TEST_" + runId + ".txt",
+                Kind = "TESTE_API",
+                Size = marker.Length,
+                Sha256 = sha256,
+                Path = "TESTE SINTÉTICO",
+                ApiStatus = "AGUARDANDO ENVIO"
+            }
+        };
 
-        var processes = await Task.Run(() => ProcessScanner.Scan(
-            (done, total) => onProgress(new ScanProgress(completed + done, 0, "FILES")),
-            cancellationToken,
-            maxFiles: 4), cancellationToken);
-
-        foreach (var item in processes)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            AddUnique(item);
-        }
-
-        completed = report.Count;
-        onProgress(new ScanProgress(completed, 0, "REPORT"));
-        return report;
-
-        void AddUnique(ScanResult item)
-        {
-            if (item.Sha256.Length == 64 && seenHashes.Add(item.Sha256))
-                report.Add(item);
-        }
+        cancellationToken.ThrowIfCancellationRequested();
+        onProgress(new ScanProgress(1, 0, "REPORT"));
+        return Task.FromResult(report);
     }
 }
