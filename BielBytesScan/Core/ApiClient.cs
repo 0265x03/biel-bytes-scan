@@ -19,12 +19,8 @@ public static class ApiClient
         if (r.Sha256.Length != 64) return "SEM HASH";
         try
         {
-            var payload = new {
-                sha256 = r.Sha256, name = r.Name, size = r.Size,
-                kind = r.Kind, verdict = r.VerdictText, score = r.Score,
-                indicators = r.Indicators.Select(i => i.Text).ToArray(),
-                pid = r.Pid, source = "BielBytesScan", scannedAt = DateTimeOffset.UtcNow
-            };
+            // Mantém o contrato original já usado pela API Discloud.
+            var payload = new { sha256 = r.Sha256, name = r.Name, size = r.Size, source = "BielBytesScan" };
             using var response = await Http.PostAsJsonAsync(ApiConfig.ScanRoute, payload, ct);
             var body = await response.Content.ReadAsStringAsync(ct);
             if (!response.IsSuccessStatusCode) return $"HTTP {(int)response.StatusCode}";
