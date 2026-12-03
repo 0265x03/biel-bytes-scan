@@ -19,7 +19,13 @@ public static class SystemScanner
 
         cancellationToken.ThrowIfCancellationRequested();
         onProgress(new ScanProgress(0, 0, "MEMORY"));
-        var processes = await Task.Run(() => ProcessScanner.Scan(null, cancellationToken), cancellationToken);
+        var processes = await Task.Run(() => ProcessScanner.Scan(
+            (done, total) =>
+            {
+                long processProgress = total <= 0 ? 5 : 2 + (long)(5.0 * done / total);
+                onProgress(new ScanProgress(processProgress, 0, "MEMORY"));
+            },
+            cancellationToken), cancellationToken);
         foreach (var item in processes)
         {
             cancellationToken.ThrowIfCancellationRequested();
