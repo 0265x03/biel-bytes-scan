@@ -1,4 +1,4 @@
-name: Build BielBytesScan (Windows x64)
+name: Build BielBytesScan (Windows x64) # trigger rebuild after scanner integration
 
 on:
   push:
