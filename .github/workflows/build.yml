@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: bielbytes-scan-windows-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     name: Compile Windows 10/11 x64
