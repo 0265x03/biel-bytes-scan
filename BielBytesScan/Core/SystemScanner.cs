@@ -25,16 +25,16 @@ public static class SystemScanner
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Prefetch"),
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Microsoft", "Windows", "Recent"),
             Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
             Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) is string profile ? Path.Combine(profile, "Downloads") : "",
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Microsoft", "Windows", "Start Menu", "Programs", "Startup"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Microsoft", "Windows", "Start Menu", "Programs", "Startup")
         };
-        roots.AddRange(DriveInfo.GetDrives().Where(d => d.IsReady && d.DriveType == DriveType.Fixed).Select(d => d.RootDirectory.FullName));
 
         int driveCount = 0;
-        foreach (var root in roots.Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase))
+        foreach (var root in roots.Where(p => !string.IsNullOrWhiteSpace(p) && Directory.Exists(p)).Distinct(StringComparer.OrdinalIgnoreCase))
         {
             ct.ThrowIfCancellationRequested();
-            if (root.Length == 3 && root[1] == ':') driveCount++;
             var pending = new Stack<string>();
             pending.Push(root);
             while (pending.Count > 0)
