@@ -1,20 +1,28 @@
-# Biel Bytes - API Test
+# Biel Bytes Scan
 
-Esta versão é exclusivamente para validar a integração com a API do site.
+Scanner Windows x64 (.NET 8) com interface preta/vermelha inspirada na referência visual do projeto.
 
-## O que o executável faz
-- Não percorre discos, pastas ou processos.
-- Gera somente um registro sintético `BIEL_BYTES_API_TEST_<data-hora>.txt`.
-- Calcula o SHA-256 de um marcador fictício.
-- Envia um único POST para `https://bielscanbytes.discloud.dev/scan`.
-- Só mostra `API TEST OK` depois de receber confirmação HTTP de sucesso.
-- Em falhas, mostra `SCAN FAILED` e grava o diagnóstico em:
-  `%LOCALAPPDATA%\BielBytesScan\last-api-test.txt`
+## Funcionamento
+- A interface não exibe nomes de arquivos, caminhos, processos ou resultados parciais.
+- A análise percorre locais de interesse e unidades fixas acessíveis, coleta metadados e SHA-256 de arquivos executáveis e relacionados, e tenta inventariar processos e módulos.
+- Não apaga arquivos, não encerra processos e não coloca itens em quarentena.
+- Alguns arquivos e processos protegidos podem negar acesso; a cobertura depende das permissões do Windows.
+- A classificação heurística é triagem, não confirmação de malware.
 
-## Como testar
-1. Baixe o artefato `BielBytesScan-Windows-x64` em GitHub Actions.
-2. Execute `BielBytesScan.exe`.
-3. Se mostrar `API TEST OK`, procure no painel administrativo um registro com nome iniciado por `BIEL_BYTES_API_TEST_`.
-4. Se mostrar `SCAN FAILED`, abra o Executar do Windows (Win+R), cole `%LOCALAPPDATA%\BielBytesScan` e envie o conteúdo de `last-api-test.txt` para diagnóstico.
+## Integração API / Discord
+O scanner envia um relatório agregado para `POST https://bielscanbytes.discloud.dev/api/reports` com Bearer `SCAN_API_KEY`.
+A API precisa estar configurada com `SCAN_API_KEY` e `BOT_API_KEY`. O bot Discord separado consulta `/api/bot/pending`, publica o resumo no canal e confirma em `/api/bot/ack/:id`.
 
-Este modo não realiza uma verificação de segurança do computador.
+Antes de executar o scanner no Windows, configure a variável de ambiente com a mesma chave privada definida na API:
+```powershell
+[Environment]::SetEnvironmentVariable("SCAN_API_KEY", "SUA_CHAVE_PRIVADA", "User")
+```
+Feche e abra o scanner depois de definir a variável. Não coloque a chave no GitHub nem compartilhe em prints ou chats.
+
+O bot hospedado na Discloud deve ter as variáveis `DISCORD_BOT_TOKEN`, `DISCORD_CHANNEL_ID`, `BOT_API_KEY` e `API_BASE_URL`. Use um token novo se o anterior já foi compartilhado.
+
+## Compilação
+GitHub Actions compila para Windows x64 com .NET 8 e publica o artefato `BielBytesScan-Windows-x64`.
+
+## Interface
+A imagem fornecida é uma referência visual, não um projeto/código Dear ImGui. A aparência foi recriada no controle gráfico do Windows Forms, sem adicionar dependência ImGui inexistente no repositório.
