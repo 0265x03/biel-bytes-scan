@@ -13,7 +13,7 @@ public static class SystemScanner
     public static async Task RunAsync(
         Action<ScanResult> onResult,
         Action<ScanProgress> onProgress,
-        Action<string, string> onApiResult,
+        Action<ScanResult, string> onApiResult,
         CancellationToken cancellationToken)
     {
         var queue = Channel.CreateBounded<ScanResult>(new BoundedChannelOptions(256)
@@ -28,7 +28,7 @@ public static class SystemScanner
             await foreach (var result in queue.Reader.ReadAllAsync(cancellationToken))
             {
                 string status = await ApiClient.LookupAsync(result, cancellationToken);
-                onApiResult(result.Name, status);
+                onApiResult(result, status);
             }
         }, cancellationToken)).ToArray();
 
