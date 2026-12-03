@@ -4,9 +4,10 @@ namespace BielBytesScan;
 internal static class Theme
 {
     public static readonly Color Black = Color.Black;
-    public static readonly Color Red = Color.FromArgb(255, 0, 20);
-    public static readonly Color RedGlow = Color.FromArgb(100, 255, 0, 18);
-    public static readonly Color Blue = Color.FromArgb(185, 205, 255);
+    public static readonly Color Red = Color.FromArgb(245, 245, 245);
+    public static readonly Color RedGlow = Color.FromArgb(80, 255, 255, 255);
+    public static readonly Color Blue = Color.FromArgb(190, 205, 215, 230);
+    public static readonly Color Progress = Color.FromArgb(155, 160, 170);
 }
 
 internal sealed class ScanVisual : Control
@@ -46,7 +47,7 @@ internal sealed class ScanVisual : Control
         DrawEyes(g, center, eyeY, scale);
 
         using var font = new Font("Consolas", Math.Max(13, 22 * scale), FontStyle.Bold, GraphicsUnit.Pixel);
-        using var brush = new SolidBrush(Theme.Red);
+        using var brush = new SolidBrush(Color.White);
         string label = Completed ? FinalText : "VERIFICANDO MEMÓRIA...";
         SizeF textSize = g.MeasureString(label, font);
         float labelY = Completed ? ClientSize.Height * 0.68f : ClientSize.Height * 0.57f;
@@ -65,14 +66,14 @@ internal sealed class ScanVisual : Control
             new(center - 124*scale, y + 10*scale), new(center - 144*scale, y - 15*scale)
         };
         PointF[] right = left.Select(p => new PointF(center * 2 - p.X, p.Y)).Reverse().ToArray();
-        using var glow = new SolidBrush(Color.FromArgb(34, 255, 0, 0));
-        using var red = new SolidBrush(Theme.Red);
+        using var glow = new SolidBrush(Color.FromArgb(35, 255, 255, 255));
+        using var white = new SolidBrush(Color.White);
         using var pathGlow = new GraphicsPath();
         pathGlow.AddPolygon(left); pathGlow.AddPolygon(right);
         using (var matrix = new Matrix()) { matrix.Scale(1.08f, 1.25f); matrix.Translate(-center * .08f, -y * .25f, MatrixOrder.Append); pathGlow.Transform(matrix); }
         g.FillPath(glow, pathGlow);
-        g.FillPolygon(red, left);
-        g.FillPolygon(red, right);
+        g.FillPolygon(white, left);
+        g.FillPolygon(white, right);
     }
 
     private void DrawProgress(Graphics g, float center, float scale, float y)
@@ -81,10 +82,10 @@ internal sealed class ScanVisual : Control
         float height = 20 * scale;
         float x = center - width / 2f;
         var rect = new RectangleF(x, y, width, height);
-        using var border = new Pen(Color.FromArgb(100, 120, 140, 170), 1.2f);
-        using var empty = new SolidBrush(Color.FromArgb(13, 15, 19));
-        using var fill = new LinearGradientBrush(rect, Color.FromArgb(255, 30, 28), Theme.Red, 0f);
-        using var glow = new Pen(Color.FromArgb(55, 255, 0, 0), 12 * scale);
+        using var border = new Pen(Color.FromArgb(130, 155, 160, 170), 1.2f);
+        using var empty = new SolidBrush(Color.FromArgb(22, 24, 28));
+        using var fill = new LinearGradientBrush(rect, Color.FromArgb(105, 110, 120), Color.FromArgb(205, 210, 218), 0f);
+        using var glow = new Pen(Color.FromArgb(45, 210, 215, 225), 10 * scale);
         g.FillRectangle(empty, rect);
         g.DrawRectangle(border, rect.X, rect.Y, rect.Width, rect.Height);
 
@@ -100,7 +101,7 @@ internal sealed class ScanVisual : Control
         float lensX = x + Math.Clamp(Progress, 2, 98) / 100f * width;
         float lensY = y + height / 2f;
         float radius = 12 * scale + (float)Math.Sin(lensPulse) * 1.1f * scale;
-        using var lensGlow = new Pen(Color.FromArgb(65, 140, 170, 255), 8 * scale);
+        using var lensGlow = new Pen(Color.FromArgb(45, 180, 195, 220), 7 * scale);
         using var lens = new Pen(Theme.Blue, 2.2f * scale);
         using var handle = new Pen(Theme.Blue, 3.2f * scale);
         g.DrawEllipse(lensGlow, lensX - radius, lensY - radius, radius * 2, radius * 2);
