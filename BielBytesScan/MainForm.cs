@@ -14,10 +14,18 @@ public sealed class MainForm : Form
     {
         BackColor = Color.Black;
         ForeColor = Color.White;
-        FormBorderStyle = FormBorderStyle.None;
+        FormBorderStyle = FormBorderStyle.Sizable;
+        Text = "Biel Bytes - Scan";
+        ControlBox = true;
+        MinimizeBox = true;
+        MaximizeBox = true;
+        ShowIcon = true;
+        ShowInTaskbar = true;
         StartPosition = FormStartPosition.CenterScreen;
         ClientSize = new Size(1100, 620);
         MinimumSize = new Size(760, 430);
+        MaximizeBox = true;
+        MinimizeBox = true;
         KeyPreview = true;
         Controls.Add(visual);
         visual.BringToFront();
