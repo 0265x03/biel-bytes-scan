@@ -18,7 +18,7 @@ public sealed class MainForm : Form
     {
         BackColor = Color.Black;
         ForeColor = Color.White;
-        FormBorderStyle = FormBorderStyle.Sizable;
+        FormBorderStyle = FormBorderStyle.None;
         Text = "Biel Bytes - Scan";
         ControlBox = true;
         MinimizeBox = true;
