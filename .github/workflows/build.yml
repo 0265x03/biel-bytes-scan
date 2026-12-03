@@ -1,0 +1,36 @@
+name: Build BielBytesScan (Windows x64)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Extrair projeto do zip (se ainda estiver zipado)
+        shell: pwsh
+        run: |
+          if (-not (Test-Path BielBytesScan/BielBytesScan.csproj)) {
+            Expand-Archive -Path BielBytesScan-projeto.zip -DestinationPath src -Force
+            Copy-Item src/BielBytesScan -Destination . -Recurse -Force
+          }
+
+      - name: Publish
+        run: dotnet publish BielBytesScan/BielBytesScan.csproj -c Release -r win-x64 -o publish
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BielBytesScan-win-x64
+          path: publish/BielBytesScan.exe
+          if-no-files-found: error
