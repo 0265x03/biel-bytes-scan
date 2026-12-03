@@ -42,7 +42,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: BielBytesScan-source-review
-          path: ${{ env.PROJECT_DIR }}
+          path: _project_extract/BielBytesScan
           if-no-files-found: error
           retention-days: 7
       - name: Restore dependencies
