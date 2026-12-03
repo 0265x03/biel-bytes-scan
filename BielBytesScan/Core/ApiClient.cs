@@ -1,41 +1,88 @@
 using System.Net.Http.Json;
 using System.Text.Json;
+
 namespace BielBytesScan.Core;
+
+public sealed record ApiSendSummary(int Sent, int Failed)
+{
+    public bool Success => Failed == 0 && Sent > 0;
+}
+
 public static class ApiClient
 {
     private static readonly HttpClient Http = new()
     {
         BaseAddress = new Uri(ApiConfig.BaseUrl),
-        Timeout = TimeSpan.FromSeconds(ApiConfig.TimeoutSeconds)
+        Timeout = TimeSpan.FromSeconds(30)
     };
-    static ApiClient() => Http.DefaultRequestHeaders.UserAgent.ParseAdd("BielBytesScan/1.1");
-    public static async Task<string> PingAsync(CancellationToken ct = default)
+
+    static ApiClient() => Http.DefaultRequestHeaders.UserAgent.ParseAdd("BielBytesScan/1.2");
+
+    // Mantém o contrato individual já utilizado pelo serviço existente.
+    private static async Task<bool> SendOneAsync(ScanResult item, CancellationToken ct)
     {
-        try { using var r = await Http.GetAsync("/", ct); return $"API ONLINE · HTTP {(int)r.StatusCode}"; }
-        catch (Exception ex) { return "API OFFLINE · " + ex.Message; }
-    }
-    public static async Task<string> LookupAsync(ScanResult r, CancellationToken ct)
-    {
-        if (r.Sha256.Length != 64) return "SEM HASH";
+        if (item.Sha256.Length != 64) return false;
+        var payload = new
+        {
+            sha256 = item.Sha256,
+            name = item.Name,
+            size = item.Size,
+            source = "BielBytesScan"
+        };
+
+        using var response = await Http.PostAsJsonAsync(ApiConfig.ScanRoute, payload, ct);
+        if (!response.IsSuccessStatusCode) return false;
+
+        string body = await response.Content.ReadAsStringAsync(ct);
+        if (string.IsNullOrWhiteSpace(body)) return true;
+
         try
         {
-            // Mantém o contrato original já usado pela API Discloud.
-            var payload = new { sha256 = r.Sha256, name = r.Name, size = r.Size, source = "BielBytesScan" };
-            using var response = await Http.PostAsJsonAsync(ApiConfig.ScanRoute, payload, ct);
-            var body = await response.Content.ReadAsStringAsync(ct);
-            if (!response.IsSuccessStatusCode) return $"HTTP {(int)response.StatusCode}";
+            using var json = JsonDocument.Parse(body);
+            if (json.RootElement.ValueKind == JsonValueKind.Object)
+            {
+                foreach (string key in new[] { "success", "ok", "accepted" })
+                {
+                    if (json.RootElement.TryGetProperty(key, out var value) &&
+                        value.ValueKind == JsonValueKind.False)
+                        return false;
+                }
+            }
+        }
+        catch (JsonException) { }
+
+        return true;
+    }
+
+    public static async Task<ApiSendSummary> SendReportAsync(
+        IReadOnlyCollection<ScanResult> report,
+        Action<int, int>? progress,
+        CancellationToken ct)
+    {
+        var items = report.Where(x => x.Sha256.Length == 64).ToArray();
+        if (items.Length == 0) return new ApiSendSummary(0, 1);
+
+        int sent = 0, failed = 0, completed = 0;
+        using var gate = new SemaphoreSlim(3, 3);
+        var tasks = items.Select(async item =>
+        {
+            await gate.WaitAsync(ct);
             try
             {
-                using var doc = JsonDocument.Parse(body);
-                if (doc.RootElement.ValueKind == JsonValueKind.Object)
-                    foreach (var key in new[] { "verdict", "status", "result", "message", "detection" })
-                        if (doc.RootElement.TryGetProperty(key, out var value)) return Short(value.ToString());
+                if (await SendOneAsync(item, ct)) Interlocked.Increment(ref sent);
+                else Interlocked.Increment(ref failed);
             }
-            catch (JsonException) { }
-            return Short(string.IsNullOrWhiteSpace(body) ? "ENVIADO" : body);
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested) { return "CANCELADO"; }
-        catch (Exception ex) { return "FALHA: " + Short(ex.Message); }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch { Interlocked.Increment(ref failed); }
+            finally
+            {
+                gate.Release();
+                int done = Interlocked.Increment(ref completed);
+                progress?.Invoke(done, items.Length);
+            }
+        }).ToArray();
+
+        await Task.WhenAll(tasks);
+        return new ApiSendSummary(sent, failed);
     }
-    private static string Short(string s) => s.Replace('\r',' ').Replace('\n',' ').Trim() is var t && t.Length > 70 ? t[..70] : t;
 }
