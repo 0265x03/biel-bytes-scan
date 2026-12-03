@@ -54,7 +54,7 @@ public sealed class MainForm : Form
         scannedFiles = 0;
         visual.Completed = false;
         visual.Progress = 1;
-        visual.FinalText = "SCAN COMPLETED";
+        visual.FinalText = "API TEST OK";
         visual.Invalidate();
         progressTimer.Start();
 
@@ -96,7 +96,7 @@ public sealed class MainForm : Form
             }
 
             SetProgress(100);
-            ShowFinal("SCAN COMPLETED");
+            ShowFinal("API TEST OK");
         }
         catch (OperationCanceledException)
         {
