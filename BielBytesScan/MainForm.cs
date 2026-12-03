@@ -59,7 +59,7 @@ public sealed class MainForm : Form
                 {
                     Interlocked.Exchange(ref scannedFiles, progress.Files);
                     if (progress.Stage == "MEMORY")
-                        SetProgress(Math.Max(2, visual.Progress));
+                        SetProgress((int)Math.Clamp(progress.Files, 2, 7));
                     else if (progress.Stage == "FILES")
                         SetProgress(Math.Min(88, 8 + (int)(Math.Log10(progress.Files + 1) * 24)));
                     else if (progress.Stage == "REPORT")
