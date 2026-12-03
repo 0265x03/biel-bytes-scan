@@ -13,7 +13,7 @@ public static class ApiClient
     private static readonly HttpClient Http = new()
     {
         BaseAddress = new Uri(ApiConfig.BaseUrl),
-        Timeout = TimeSpan.FromSeconds(30)
+        Timeout = TimeSpan.FromSeconds(ApiConfig.TimeoutSeconds)
     };
 
     static ApiClient() => Http.DefaultRequestHeaders.UserAgent.ParseAdd("BielBytesScan/1.2");
@@ -47,6 +47,16 @@ public static class ApiClient
                         value.ValueKind == JsonValueKind.False)
                         return false;
                 }
+
+                if (json.RootElement.TryGetProperty("error", out var error) &&
+                    error.ValueKind != JsonValueKind.Null &&
+                    !(error.ValueKind == JsonValueKind.String && string.IsNullOrWhiteSpace(error.GetString())))
+                    return false;
+
+                if (json.RootElement.TryGetProperty("status", out var status) &&
+                    status.ValueKind == JsonValueKind.String &&
+                    new[] { "error", "failed", "rejected" }.Contains(status.GetString(), StringComparer.OrdinalIgnoreCase))
+                    return false;
             }
         }
         catch (JsonException) { }
